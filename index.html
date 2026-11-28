@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseFlow — Flagsmith A/B Signup Experiment</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flagsmith/index.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+  <!-- Top Status Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-6 py-4">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
+        <h1 class="text-lg font-bold tracking-tight">PulseFlow <span class="text-indigo-400">× Flagsmith A/B Lab</span></h1>
+      </div>
+      <div class="flex items-center gap-3 text-xs">
+        <span id="sdk-status" class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+          Connecting to Flagsmith...
+        </span>
+        <button onclick="switchUser()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium transition">
+          New Random Visitor
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 grid md:grid-cols-2 gap-8 items-start">
+
+    <!-- Left: Live Signup Form controlled by Flagsmith -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Live Experiment Variant</span>
+        <span id="variant-badge" class="text-xs font-mono px-2.5 py-1 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+          loading...
+        </span>
+      </div>
+
+      <h2 class="text-2xl font-bold mb-1">Create your free workspace</h2>
+      <p id="variant-desc" class="text-sm text-slate-400 mb-6">Fetching flag configuration from Flagsmith...</p>
+
+      <form id="signup-form" onsubmit="handleSignup(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Full Name</label>
+          <input required type="text" placeholder="Aryan Singh" class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Work Email</label>
+          <input required type="email" placeholder="aryan@startup.io" class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Password</label>
+          <input required type="password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-sm" />
+        </div>
+
+        <!-- Extra 3 fields shown ONLY for long_6_fields variant -->
+        <div id="extra-fields" class="space-y-4 hidden">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Company Name</label>
+            <input type="text" placeholder="Acme Corp" class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Team Size</label>
+            <select class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-sm">
+              <option>1–10 members</option>
+              <option>11–50 members</option>
+              <option>50+ members</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Phone Number</label>
+            <input type="tel" placeholder="+91 98765 43210" class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none text-sm" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm transition shadow-lg shadow-indigo-600/20">
+          Complete Sign Up
+        </button>
+      </form>
+
+      <div id="signup-toast" class="hidden mt-4 p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs">
+        Conversion recorded and sent to Flagsmith!
+      </div>
+    </section>
+
+    <!-- Right: Traffic Simulator & Experiment Results -->
+    <section class="space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+        <h3 class="text-base font-bold mb-1">Traffic Simulator (Flagsmith SDK)</h3>
+        <p class="text-xs text-slate-400 mb-4">
+          Evaluates real identities against your Flagsmith feature <code class="text-indigo-300">signup_form_version</code> and tracks signup conversions.
+        </p>
+
+        <div class="flex flex-wrap gap-3">
+          <button id="sim-btn" onclick="simulateTraffic(40)" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-xs transition">
+            Simulate 40 Visitors
+          </button>
+          <button onclick="resetStats()" class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium transition">
+            Reset Local View
+          </button>
+        </div>
+
+        <p id="sim-progress" class="text-xs text-indigo-300 mt-3 hidden">Running real Flagsmith identity checks...</p>
+      </div>
+
+      <!-- Live Comparison Cards -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold">Conversion Results</h3>
+          <span id="winner-pill" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Waiting for traffic</span>
+        </div>
+
+        <!-- Variant A -->
+        <div class="p-4 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="flex justify-between text-sm font-semibold mb-1">
+            <span>Variant A: <code class="text-indigo-400">short_3_fields</code></span>
+            <span id="rate-a" class="text-emerald-400">0.0%</span>
+          </div>
+          <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-2">
+            <div id="bar-a" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p class="text-xs text-slate-400"><span id="conv-a">0</span> signups out of <span id="vis-a">0</span> visitors</p>
+        </div>
+
+        <!-- Variant B -->
+        <div class="p-4 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="flex justify-between text-sm font-semibold mb-1">
+            <span>Variant B: <code class="text-purple-400">long_6_fields</code></span>
+            <span id="rate-b" class="text-purple-400">0.0%</span>
+          </div>
+          <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-2">
+            <div id="bar-b" class="bg-purple-500 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p class="text-xs text-slate-400"><span id="conv-b">0</span> signups out of <span id="vis-b">0</span> visitors</p>
+        </div>
+
+        <div class="text-xs text-slate-500 border-t border-slate-800 pt-3">
+          Active Identity: <span id="current-id" class="font-mono text-slate-300">initializing...</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ENVIRONMENT_ID = "4vjM58ShFtYNHjeqhhFcAp";
+    const FLAG_NAME = "signup_form_version";
+
+    let currentVariant = "short_3_fields";
+    let currentIdentity = "user_" + Math.floor(Math.random() * 100000);
+    const stats = {
+      short_3_fields: { visitors: 0, signups: 0 },
+      long_6_fields: { visitors: 0, signups: 0 }
+    };
+
+    function applyVariantUI(variant) {
+      currentVariant = variant === "long_6_fields" ? "long_6_fields" : "short_3_fields";
+      document.getElementById("variant-badge").textContent = currentVariant;
+      document.getElementById("current-id").textContent = currentIdentity;
+
+      const extra = document.getElementById("extra-fields");
+      const desc = document.getElementById("variant-desc");
+
+      if (currentVariant === "long_6_fields") {
+        extra.classList.remove("hidden");
+        desc.textContent = "Showing 6-field detailed onboarding form (Treatment Variant).";
+      } else {
+        extra.classList.add("hidden");
+        desc.textContent = "Showing fast 3-field signup form (Control Variant).";
+      }
+    }
+
+    function updateDashboard() {
+      const a = stats.short_3_fields;
+      const b = stats.long_6_fields;
+      const rateA = a.visitors ? ((a.signups / a.visitors) * 100).toFixed(1) : "0.0";
+      const rateB = b.visitors ? ((b.signups / b.visitors) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("vis-a").textContent = a.visitors;
+      document.getElementById("conv-a").textContent = a.signups;
+      document.getElementById("rate-a").textContent = rateA + "%";
+      document.getElementById("bar-a").style.width = rateA + "%";
+
+      document.getElementById("vis-b").textContent = b.visitors;
+      document.getElementById("conv-b").textContent = b.signups;
+      document.getElementById("rate-b").textContent = rateB + "%";
+      document.getElementById("bar-b").style.width = rateB + "%";
+
+      const pill = document.getElementById("winner-pill");
+      if (a.visitors + b.visitors >= 10) {
+        if (parseFloat(rateA) >= parseFloat(rateB)) {
+          pill.textContent = "Leader: short_3_fields";
+          pill.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+        } else {
+          pill.textContent = "Leader: long_6_fields";
+          pill.className = "text-xs px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30";
+        }
+      }
+    }
+
+    async function initFlagsmith() {
+      try {
+        await flagsmith.init({
+          environmentID: ENVIRONMENT_ID,
+          identity: currentIdentity,
+          onChange: () => {
+            const val = flagsmith.getValue(FLAG_NAME) || "short_3_fields";
+            applyVariantUI(val);
+            stats[currentVariant].visitors += 1;
+            updateDashboard();
+          }
+        });
+        const statusEl = document.getElementById("sdk-status");
+        statusEl.textContent = "Connected to Flagsmith Live";
+        statusEl.className = "px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      } catch (err) {
+        document.getElementById("sdk-status").textContent = "Fallback Mode (Check Flag Name)";
+        applyVariantUI("short_3_fields");
+      }
+    }
+
+    async function switchUser() {
+      currentIdentity = "user_" + Math.floor(Math.random() * 100000);
+      await flagsmith.identify(currentIdentity);
+      const val = flagsmith.getValue(FLAG_NAME) || "short_3_fields";
+      applyVariantUI(val);
+      stats[currentVariant].visitors += 1;
+      updateDashboard();
+    }
+
+    async function handleSignup(e) {
+      e.preventDefault();
+      stats[currentVariant].signups += 1;
+      updateDashboard();
+      if (flagsmith.setTrait) {
+        await flagsmith.setTrait("signed_up", true);
+        await flagsmith.setTrait("converted_variant", currentVariant);
+      }
+      const toast = document.getElementById("signup-toast");
+      toast.classList.remove("hidden");
+      setTimeout(() => toast.classList.add("hidden"), 2500);
+      e.target.reset();
+    }
+
+    async function simulateTraffic(count) {
+      const btn = document.getElementById("sim-btn");
+      const prog = document.getElementById("sim-progress");
+      btn.disabled = true;
+      prog.classList.remove("hidden");
+
+      for (let i = 0; i < count; i++) {
+        const simId = "sim_visitor_" + Date.now() + "_" + i;
+        await flagsmith.identify(simId);
+        const variant = flagsmith.getValue(FLAG_NAME) === "long_6_fields" ? "long_6_fields" : "short_3_fields";
+        stats[variant].visitors += 1;
+
+        // Realistic conversion probability: 3-field converts ~62%, 6-field converts ~28%
+        const conversionChance = variant === "short_3_fields" ? 0.62 : 0.28;
+        if (Math.random() < conversionChance) {
+          stats[variant].signups += 1;
+          await flagsmith.setTrait("signed_up", true);
+          await flagsmith.setTrait("converted_variant", variant);
+        }
+        updateDashboard();
+      }
+
+      btn.disabled = false;
+      prog.classList.add("hidden");
+    }
+
+    function resetStats() {
+      stats.short_3_fields = { visitors: 0, signups: 0 };
+      stats.long_6_fields = { visitors: 0, signups: 0 };
+      document.getElementById("winner-pill").textContent = "Waiting for traffic";
+      document.getElementById("winner-pill").className = "text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300";
+      updateDashboard();
+    }
+
+    initFlagsmith();
+  </script>
+</body>
+</html>
